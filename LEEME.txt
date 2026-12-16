@@ -1,0 +1,41 @@
+﻿DESCARGADOR DE VIDEOS
+Autor: Marck-Studios
+
+Funciona en tu computadora. No necesita Claude ni ninguna suscripción,
+solo conexión a internet.
+
+USARLO
+  1. Doble clic en Iniciar.bat. Se abre la página en tu navegador.
+  2. Pega el enlace: la búsqueda empieza sola.
+     Elige "Video" (calidad y MP4 o MKV), "Imagen" (la portada en JPG,
+     PNG o WEBP) o "Música" (MP3, M4A, OPUS, OGG, WAV o FLAC).
+  3. Pulsa "Descargar". El navegador guarda el archivo.
+  Arriba puedes cambiar la música, los efectos, tu nombre y tu imagen.
+  Deja abierta la ventana negra; ciérrala para apagar el programa.
+
+EN OTRA COMPUTADORA CON WINDOWS
+  1. Copia la carpeta completa (o descomprime el ZIP).
+  2. Doble clic en Instalar.bat, una sola vez.
+  3. Doble clic en Iniciar.bat.
+
+HISTORIAL
+  Tiene tres apartados: Video, Imagen y Música. Eliminar algo del
+  historial no borra el archivo de tu carpeta Descargas.
+
+SI DEJA DE DESCARGAR
+  Cierra el programa, ejecuta Actualizar.bat y vuelve a abrirlo.
+  Si aparece el error 403, el sitio está rechazando las descargas:
+  espera un rato antes de intentar de nuevo.
+
+SI EL VIDEO SE OYE PERO NO SE VE
+  Las calidades marcadas "H.265" necesitan un códec que Windows
+  no siempre trae. Elige otra calidad o abre el video con VLC.
+
+ARCHIVOS
+  app.py                 servidor y descargas
+  templates/index.html   diseño de la página
+  static/logo.webp       logo; icono.png y favicon.ico son el icono
+  static/musica.js       música generada por la página
+  requirements.txt       librerías de Python
+
+Descarga solo videos tuyos, con licencia libre o con permiso del autor.
