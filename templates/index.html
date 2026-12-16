@@ -1116,7 +1116,7 @@ async function seguirDescarga(pedido) {
       estado.textContent = "Descarga cancelada";
       sonidos.cancelar();
     } else {
-      const enlace = crear("a", { href: `/api/archivo/${id}`, download: t.nombre, textContent: "Guardar" });
+      const enlace = crear("a", { href: t.enlace || `/api/archivo/${id}`, download: t.nombre, textContent: "Guardar" });
       estado.textContent = "Lista. Búscala en tu carpeta Descargas.";
       talon.append(enlace);
       boleto.classList.add("hecho");

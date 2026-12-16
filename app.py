@@ -16,13 +16,16 @@ import time
 import uuid
 import webbrowser
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from flask import Flask, abort, jsonify, render_template, request, send_file
+from waitress import serve
 from yt_dlp import YoutubeDL
 from yt_dlp.utils import DownloadCancelled, DownloadError
-from werkzeug.serving import WSGIRequestHandler
 
 PUERTO = 5000
+HOSTS = {"localhost:5000", "127.0.0.1:5000"}  # direcciones que se atienden
+LIMITES = {}  # en uso personal no hay límites; compartir.py los define
 # Los videos se preparan aquí y luego el navegador los guarda en Descargas.
 TEMPORAL = Path(tempfile.gettempdir()) / "descargador-videos"
 VIDA_ARCHIVO = 60 * 60  # segundos que se conserva un archivo terminado
@@ -40,6 +43,9 @@ AUDIOS = {  # formato -> códec que usa yt-dlp
 }
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
+turno = threading.Lock()
+analisis_libres = threading.BoundedSemaphore(4)
 trabajos = {}  # id -> estado de cada descarga
 analizados = {}  # url -> (momento, información del video)
 
@@ -54,14 +60,22 @@ def mostrar_error(e):
 
 
 @app.before_request
-def solo_local():
+def solo_conocidos():
     # Evita que otras páginas web usen este servidor.
-    if request.host not in (f"localhost:{PUERTO}", f"127.0.0.1:{PUERTO}"):
+    if request.host not in HOSTS:
         abort(403)
+
+
+@app.after_request
+def cabeceras(respuesta):
+    respuesta.headers["X-Content-Type-Options"] = "nosniff"
+    respuesta.headers["X-Frame-Options"] = "DENY"
+    return respuesta
 
 
 def opciones_base():
     return {
+        "allowed_extractors": LIMITES.get("extractores", ["default"]),
         "quiet": True,
         "no_warnings": True,
         "noprogress": True,
@@ -85,6 +99,8 @@ def primer_video(info):
 
 
 def limpiar_error(e):
+    if isinstance(e, ErrorUsuario):
+        return str(e)
     texto = str(e).removeprefix("ERROR: ")
     if "Unsupported URL" in texto:
         return "No se encontró un video compatible en ese enlace."
@@ -94,6 +110,8 @@ def limpiar_error(e):
         return "Esa publicación es privada o el sitio pide iniciar sesión para verla."
     if "403" in texto:
         return "El sitio rechazó la descarga (error 403). Espera un rato e inténtalo de nuevo."
+    if LIMITES:
+        return "No se pudo abrir ese enlace."  # sin detalles internos para visitantes
     return texto
 
 
@@ -101,6 +119,14 @@ def leer_url(datos):
     url = str(datos.get("url", "")).strip()
     if not url.startswith(("http://", "https://")):
         raise ErrorUsuario("Escribe una URL completa, que empiece con https://")
+    sitios = LIMITES.get("sitios")
+    if sitios:
+        try:
+            host = urlsplit(url).hostname or ""
+        except ValueError:
+            host = ""
+        if not any(host == s or host.endswith(f".{s}") for s in sitios):
+            raise ErrorUsuario("Aquí solo funcionan enlaces de TikTok, Facebook, Instagram, X y YouTube.")
     return url
 
 
@@ -116,8 +142,13 @@ def inicio():
 
 def analizar(url):
     """Obtiene los datos del video y los recuerda para no pedirlos dos veces."""
-    with YoutubeDL(opciones_base()) as ydl:
-        info = primer_video(ydl.extract_info(url, download=False))
+    if not analisis_libres.acquire(timeout=20):
+        raise ErrorUsuario("Hay muchas búsquedas a la vez. Inténtalo en un momento.")
+    try:
+        with YoutubeDL(opciones_base()) as ydl:
+            info = primer_video(ydl.extract_info(url, download=False))
+    finally:
+        analisis_libres.release()
     # Olvida el formato elegido al analizar; si no, se bajaría también con el MP3.
     info.pop("requested_formats", None)
     info.pop("requested_downloads", None)
@@ -234,9 +265,14 @@ def descargar(id_, url, altura, formato_final):
     es_solo_audio = formato_final in AUDIOS
     es_imagen = formato_final in IMAGENES
 
+    bajado = {}  # bytes de cada archivo: video y audio llegan por separado
+
     def avance(d):
         if trabajo.get("cancelar"):
             raise DownloadCancelled()
+        bajado[d.get("filename")] = d.get("downloaded_bytes") or 0
+        if sum(bajado.values()) > LIMITES.get("bytes", float("inf")):
+            raise ErrorUsuario("El archivo es demasiado grande. Elige una calidad menor.")
         if d["status"] != "downloading":
             return
         formato_actual = d.get("info_dict", {})
@@ -298,6 +334,10 @@ def descargar(id_, url, altura, formato_final):
         opciones["postprocessors"] = [{"key": "FFmpegVideoRemuxer", "preferedformat": "mkv"}]
 
     def bajar(info):
+        if info.get("is_live"):
+            raise ErrorUsuario("Es una transmisión en vivo; espera a que termine.")
+        if (info.get("duration") or 0) > LIMITES.get("segundos", float("inf")):
+            raise ErrorUsuario("El video dura demasiado para descargarlo desde el enlace compartido.")
         with YoutubeDL(opciones) as ydl:
             return ydl.process_ie_result(copy.deepcopy(info), download=True)
 
@@ -351,7 +391,13 @@ def iniciar_descarga():
 
     borrar_antiguos()
     id_ = uuid.uuid4().hex
-    trabajos[id_] = {"estado": "activo", "fase": "Preparando", "porcentaje": None}
+    with turno:
+        estados = list(trabajos.values())
+        if sum(t["estado"] == "activo" for t in estados) >= LIMITES.get("activas", float("inf")):
+            raise ErrorUsuario("Hay varias descargas en curso. Espera a que termine alguna.")
+        if sum(t.get("bytes", 0) for t in estados) > LIMITES.get("disco", float("inf")):
+            raise ErrorUsuario("Se descargó mucho en poco tiempo. Inténtalo en media hora.")
+        trabajos[id_] = {"estado": "activo", "fase": "Preparando", "porcentaje": None}
     threading.Thread(target=descargar, args=(id_, url, altura, formato), daemon=True).start()
     return jsonify(id=id_)
 
@@ -395,14 +441,13 @@ def main():
     if not shutil.which("ffmpeg"):
         print("AVISO: falta FFmpeg. Ejecuta Instalar.bat y vuelve a abrir el programa.")
     shutil.rmtree(TEMPORAL, ignore_errors=True)  # restos de la sesión anterior
-    logging.getLogger("werkzeug").setLevel(logging.ERROR)
-    WSGIRequestHandler.protocol_version = "HTTP/1.1"  # reutiliza la conexión
+    logging.getLogger("waitress").setLevel(logging.ERROR)
 
     print(f"Descargador abierto en {direccion}")
     print("Deja esta ventana abierta mientras lo uses. Ciérrala para apagarlo.")
     if abrir:
         threading.Timer(1, webbrowser.open, [direccion]).start()
-    app.run(host="127.0.0.1", port=PUERTO, threaded=True)
+    serve(app, host="127.0.0.1", port=PUERTO, threads=16)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0712">
+<meta name="robots" content="noindex">
+<title>Entrada | Marck-Studios</title>
+<link rel="icon" href="/static/favicon.ico" sizes="32x32">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 1rem; padding: 1.5rem;
+    color: #f4effc; background: radial-gradient(50rem 34rem at 50% 20%, #2c1358, #0b0712 75%);
+    font: 1rem/1.5 Bahnschrift, "Segoe UI", system-ui, sans-serif; text-align: center;
+  }
+  img { width: min(62vw, 15rem); height: auto; animation: llegar .9s cubic-bezier(.3, 1.5, .5, 1) backwards; }
+  h1 { margin: 0; font-size: clamp(2rem, 7vw, 3rem); font-stretch: 80%; line-height: 1.05; }
+  p { margin: 0; max-width: 34ch; }
+  form { display: flex; gap: .4rem; width: 100%; max-width: 24rem; padding: .4rem; background: #1a1128; border: 1px solid #3d2763; border-radius: 14px; }
+  form:focus-within { border-color: #f5bd48; }
+  input { flex: 1; min-width: 0; padding: .7rem; font: inherit; color: inherit; background: none; border: 0; outline: 0; }
+  button { padding: .7rem 1.2rem; font: inherit; font-weight: 700; color: #fff; background: #7a26ff; border: 0; border-radius: 9px; cursor: pointer; }
+  button:hover { background: #8c42ff; }
+  button:focus-visible { outline: 3px solid #f5bd48; outline-offset: 2px; }
+  #aviso { min-height: 1.5rem; color: #ff9db0; }
+  @keyframes llegar { from { opacity: 0; transform: scale(.5) rotate(-10deg); } }
+  @media (prefers-reduced-motion: reduce) { img { animation: none; } }
+</style>
+</head>
+<body>
+<img src="/static/logo.webp" alt="Logo de Mario Marck" width="720" height="720">
+<h1>Función privada</h1>
+<p><label for="clave">Escribe la clave que te compartió Marck-Studios.</label></p>
+<form>
+  <input id="clave" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="abcd-efgh-jkmn">
+  <button>Entrar</button>
+</form>
+<p id="aviso" role="status"></p>
+<script>
+const clave = document.getElementById("clave"), aviso = document.getElementById("aviso");
+async function entrar() {
+  aviso.textContent = "";
+  try {
+    const r = await fetch("/entrar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clave: clave.value }),
+    });
+    if (r.ok) return location.replace("/");
+    aviso.textContent = (await r.json()).error;
+  } catch {
+    aviso.textContent = "No hay conexión. Puede que ya no se esté compartiendo.";
+  }
+}
+document.querySelector("form").addEventListener("submit", e => { e.preventDefault(); entrar(); });
+// La clave viaja después de #, una parte que el navegador no envía en la dirección.
+if (location.hash.length > 1) {
+  clave.value = decodeURIComponent(location.hash.slice(1));
+  entrar();
+}
+</script>
+</body>
+</html>

@@ -22,6 +22,10 @@ HISTORIAL
   Tiene tres apartados: Video, Imagen y Música. Eliminar algo del
   historial no borra el archivo de tu carpeta Descargas.
 
+COMPARTIR DESDE TU COMPUTADORA
+  Compartir.bat crea un enlace temporal con clave. Funciona mientras
+  la ventana siga abierta. Es lento si tu internet sube despacio.
+
 SI DEJA DE DESCARGAR
   Cierra el programa, ejecuta Actualizar.bat y vuelve a abrirlo.
   Si aparece el error 403, el sitio está rechazando las descargas:

@@ -4,6 +4,9 @@
 
 Creado por **Marck-Studios**.
 
+**[Ver la página](https://mariomarck777-gif.github.io/Descargador-Videos-Online/)** (versión de muestra: enseña el diseño
+y un ejemplo; para descargar tus videos necesitas el programa).
+
 Página web local para guardar videos, portadas y música de TikTok, Facebook,
 Instagram, X, YouTube y otros sitios.
 
@@ -35,6 +38,17 @@ Necesitas Python 3.10 o posterior, FFmpeg y Deno.
 python3 -m pip install -r requirements.txt
 python3 app.py --abrir
 ```
+
+## Compartirlo desde tu computadora
+
+`Compartir.bat` crea un enlace temporal con clave para que otras personas usen
+el programa mientras tu computadora esté encendida. La velocidad depende de la
+subida de tu internet. Comparte el enlace solo con gente de confianza.
+
+## Actualizar la página de muestra
+
+Después de cambiar `templates/` o `static/`, ejecuta `python crear_demo.py` y sube
+los cambios.
 
 ## Si deja de descargar
 
